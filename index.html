@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Midnight Touge</title>
+  <style>
+    :html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05070a;font-family:Arial,Helvetica,sans-serif;touch-action:none}
+    canvas{display:block;width:100%;height:100%}
+    #hud{position:absolute;inset:0;pointer-events:none;color:white;overflow:hidden}
+    #topbar{position:absolute;left:24px;right:24px;top:20px;display:flex;justify-content:space-between;align-items:flex-start}
+    .brand{font-size:13px;font-weight:900;letter-spacing:5px;text-transform:uppercase;text-shadow:0 2px 10px #000}
+    .brand b{color:#ff2f56}
+    #position{font-size:14px;font-weight:800;text-align:right;text-shadow:0 2px 8px #000}.pos-num{font-size:42px;font-family:Impact,sans-serif;letter-spacing:-2px}
+    #speed{position:absolute;left:32px;bottom:28px;width:150px;text-shadow:0 3px 12px #000}
+    #speedValue{font-family:Impact,sans-serif;font-size:62px;line-height:.85}.unit{font-size:12px;font-weight:900;color:#ddd;letter-spacing:3px}
+    #gear{margin-top:10px;font-size:13px;font-weight:900}.gear-num{color:#ff355e;font-size:22px}
+    #lap{position:absolute;right:28px;bottom:28px;text-align:right;text-shadow:0 3px 12px #000}.lap-label{font-size:11px;font-weight:900;letter-spacing:3px}.lap-time{font-family:'Courier New',monospace;font-size:23px;margin-top:4px}.lap-count{font-size:12px;color:#bbb;margin-top:5px}
+    #boostWrap{position:absolute;right:28px;bottom:92px;width:180px;height:7px;transform:skewX(-20deg);background:rgba(255,255,255,.18)}#boost{height:100%;width:100%;background:linear-gradient(90deg,#28e6ff,#ff2d68);box-shadow:0 0 14px #28cfff}
+    #minimap{position:absolute;left:24px;bottom:128px;width:116px;height:116px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(5,8,12,.38);overflow:hidden}#mapCanvas{width:100%;height:100%}
+    #countdown{position:absolute;inset:0;display:grid;place-items:center;font-family:Impact,sans-serif;font-size:150px;color:white;text-shadow:0 10px 30px rgba(0,0,0,.8);transition:.2s}
+    #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle,rgba(7,10,18,.15),rgba(3,5,8,.78));transition:.5s}
+    #start.hidden,#countdown.hidden{opacity:0;pointer-events:none}
+    .title{font-family:Impact,sans-serif;font-size:clamp(58px,10vw,112px);line-height:.86;letter-spacing:-3px;text-transform:uppercase;text-shadow:0 8px 25px #000}.title span{color:#ff315b}.sub{margin-top:16px;font-size:12px;letter-spacing:7px;font-weight:900;color:#dce3eb}.startbtn{pointer-events:auto;margin-top:36px;border:0;color:white;background:#ed3158;padding:18px 42px;font-weight:900;letter-spacing:4px;font-size:13px;transform:skewX(-8deg);cursor:pointer;box-shadow:0 12px 35px rgba(236,49,88,.28)}
+    #controls{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}.ctrl{display:none;width:62px;height:62px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(10,14,20,.45);color:white;font-size:24px;align-items:center;justify-content:center;user-select:none}
+    #toast{position:absolute;top:20%;left:50%;transform:translateX(-50%);font-family:Impact,sans-serif;font-size:30px;letter-spacing:3px;opacity:0;text-shadow:0 4px 15px #000;transition:.25s}
+    @media(max-width:700px){#topbar{left:14px;right:14px}#speed{left:16px;bottom:18px}#lap{right:16px;bottom:18px}#boostWrap{right:16px;bottom:78px;width:130px}#minimap{width:82px;height:82px;bottom:105px}#controls{display:flex}.ctrl{display:flex}.sub{letter-spacing:4px}.brand{letter-spacing:3px}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="topbar"><div class="brand">MIDNIGHT <b>TOUGE</b></div><div id="position">POSITION<br><span class="pos-num">1</span>/6</div></div>
+    <div id="speed"><div id="speedValue">000</div><div class="unit">KM/H</div><div id="gear">GEAR <span class="gear-num">N</span></div></div>
+    <div id="boostWrap"><div id="boost"></div></div>
+    <div id="lap"><div class="lap-label">LAP TIME</div><div class="lap-time" id="lapTime">00:00.000</div><div class="lap-count">LAP <span id="lapCount">1</span>/3</div></div>
+    <div id="minimap"><canvas id="mapCanvas"></canvas></div>
+    <div id="countdown" class="hidden"></div>
+    <div id="toast">CHECKPOINT</div>
+    <div id="start"><div><div class="title">Midnight <span>Touge</span></div><div class="sub">AKINA PASS · NIGHT RUN</div><button class="startbtn" id="startBtn">START RACE</button></div></div>
+    <div id="controls"><div class="ctrl" id="left">◀</div><div class="ctrl" id="right">▶</div></div>
+  </div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const mapCanvas=document.getElementById('mapCanvas'),mctx=mapCanvas.getContext('2d');
+let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);mapCanvas.width=232*DPR;mapCanvas.height=232*DPR;mctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():e.key]=true;if(e.key===' ')e.prevent;e.preventDefault?.()});addEventListener('keyup',e=>{keys[e.key.toLower?e.key.toLower():e.key]=false});
+for(const [id,key] of [['left','ArrowLeft'],['right','ArrowRight']]){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false)}
+const road=[];for(let i=0;i<800;i++){road.push({z:i*10,x:Math.sin(i*.035)*70+Math.sin(i*.09)*24});}
+let player={x:0,speed:0,angle:0,boost:100,lap:1,lapStart:performance.now(),distance:0,checkpoint:0};let started=false,paused=true,prev=performance.now();
+const traffic=[];for(let i=0;i<10;i++)traffic.push({lane:(i%3-1)*90+((i%2)?15:-15),z:400+i*170,color:['#d8dbe2','#3b84bf','#df4a4a','#f1b84b'][i%4],speed:60+i*4});
+function roadAt(dist){const i=Math.floor(dist/10)%road.length;return road[i]?.x||0}
+function project(relativeZ,x,y=0){const z=Math.max(relativeZ,1);const horizon=H*.38;const scale=430/z;return {x:W/2+(x-player.x)*scale,y:horizon+(1-z/1100)*H*.43+y*scale,scale}}
+function drawRoad(){const horizon=H*.38;let old=null;for(let z=1100,z2=1050;z>10;z-=25,z2=z-25){let d=player.distance+z;let x=roadAt(d)*.55;let d2=player.distance+z2,x2=roadAt(d2)*.55;let sy=horizon+(1-z/1100)*H*.43;let sy2=horizon+(1-z2/1100)*H*.43;let sw1=1500/z,sw2=1500/z2;ctx.fillStyle=(Math.floor(d/80)%2)?'#171a1d':'#191d20';ctx.beginPath();ctx.moveTo(W/2+x-sw1,sy);ctx.lineTo(W/2+x+sw1,sy);ctx.lineTo(W/2+x2+sw2,sy2);ctx.lineTo(W/2+x2-sw2,sy2);ctx.fill();
+    ctx.fillStyle=(Math.floor(d/35)%2)?'#eee':'#f14d68';ctx.beginPath();for(let side of [-1,1]){ctx.moveTo(W/2+x+side*(sw1-2),sy);ctx.lineTo(W/2+x+side*sw1,sy);ctx.lineTo(W/2+x2+side*sw2,sy2);ctx.lineTo(W/2+x2+side*(sw2-2),sy2)}ctx.fill();
+  }drawScenery(horizon)}
+function drawScenery(horizon){for(let i=0;i<24;i++){let z=80+i*45-(player.distance*.5%45);if(z<20)continue;let d=player.distance+z*10;let roadx=roadAt(d)*.55;let p=project(z*10,roadx);let side=(i%2?1:-1);let roadWidth=1500/(z*10);let sx=p.x+side*(roadWidth*1.15);let sc=p.scale*.9;if(sc<=0)return;drawTree(sx,p.y,Math.min(sc*28,80),side,i)} }
+function drawTree(x,y,h,side,i){ctx.fillStyle='#090c0b';ctx.fillRect(x-h*.03,y-h*.7,h*.06,h*.7);ctx.fillStyle=i%3?'#14291d':'#1a3524';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-h*.28,y-h*.35);ctx.lineTo(x+h*.28,y-h*.35);ctx.fill();if(i%5===0){ctx.fillStyle='rgba(255,90,50,.18)';ctx.beginPath();ctx.arc(x+(side*-h*.02),y-h*.68,h*.12,0,7);ctx.fill()}}
+function drawCar(){let cx=W/2-player.x*2.2,cy=H*.79;let s=Math.min(W,H)/650;if(s<.55)s=.55;ctx.save();ctx.translate(cx,cy);ctx.rotate(player.angle*.012);ctx.scale(s,s);ctx.shadowBlur=20;ctx.shadowColor='rgba(0,0,0,.8)';ctx.fillStyle='#111';ctx.fillRect(-58,14,116,18);ctx.fillStyle='#15181c';ctx.beginPath();ctx.moveTo(-70,18);ctx.quadraticCurveTo(-62,-18,-35,-35);ctx.lineTo(35,-35);ctx.quadraticCurveTo(62,-18,70,18);ctx.lineTo(58,45);ctx.lineTo(-58,45);ctx.closePath();ctx.fill();ctx.fillStyle='#0b1520';ctx.beginPath();ctx.moveTo(-34,-30);ctx.lineTo(34,-30);ctx.lineTo(43,-7);ctx.lineTo(-43,-7);ctx.closePath();ctx.fill();ctx.fillStyle='#ff3158';ctx.fillRect(-54,-31,24,7);ctx.fillRect(30,-31,24,7);ctx.fillStyle='#e9f4ff';ctx.fillRect(-52,28,18,5);ctx.fillRect(34,28,18,5);ctx.fillStyle='#050505';ctx.fillRect(-72,24,20,30);ctx.fillRect(52,24,20,30);ctx.fillStyle='#ff3158';ctx.fillRect(-31,38,62,5);ctx.restore();
+  if(player.boost<100&&keys[' ']){ctx.fillStyle='rgba(55,180,255,.7)';ctx.beginPath();ctx.moveTo(cx-28,cy+45*s);ctx.lineTo(cx-18,cy+(70+Math.random()*20)*s);ctx.lineTo(cx-8,cy+45*s);ctx.moveTo(cx+8,cy+45*s);ctx.lineTo(cx+18,cy+(70+Math.random()*20)*s);ctx.lineTo(cx+28,cy+45*s);ctx.fill()}}
+function drawTraffic(){for(let t of traffic){let z=t.z-player.distance*.9;if(z<15)z+=1800; if(z>1000)continue;let roadx=roadAt(player.distance+z)*.55;let p=project(z,roadx+t.lane);let sc=Math.max(.08,p.scale*.55);ctx.save();ctx.translate(p.x,p.y);ctx.scale(sc,sc);ctx.fillStyle=t.color;ctx.fillRect(-42,-18,84,36);ctx.fillStyle='#0a1117';ctx.fillRect(-30,-25,60,18);ctx.fillStyle='#ff5a61';ctx.fillRect(-35,12,18,5);ctx.fillRect(17,12,18,5);ctx.restore()}}
+function drawSky(){let g=ctx.createLinearGradient(0,0,0,H*.55);g.addColorStop(0,'#07101d');g.addColorStop(.55,'#182736');g.addColorStop(1,'#b77a6d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,185,145,.12)';ctx.beginPath();ctx.arc(W*.72,H*.26,100,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(W*.72,H*.26,28,0,7);ctx.fill();}
+function draw(){ctx.clearRect(0,0,W,H);drawSky();drawRoad();drawTraffic();drawCar();drawMap()}
+function drawMap(){mctx.clearRect(0,0,232,232);mctx.save();mctx.translate(116,116);mctx.scale(.55,.55);mctx.strokeStyle='rgba(255,255,255,.42)';mctx.lineWidth=7;mctx.beginPath();for(let i=0;i<road.length;i+=8){let a=i/road.length*Math.PI*2;let r=85+Math.sin(i*.04)*18;let x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)mctx.moveTo(x,y);else mctx.lineTo(x,y)}mctx.closePath();mctx.stroke();let p=((player.distance/8000)%1)*Math.PI*2;mctx.fillStyle='#ff3158';mctx.beginPath();mctx.arc(Math.cos(p)*105,Math.sin(p)*105,7,0,7);mctx.fill();mctx.restore()}
+function update(dt){if(!started||paused)return;let left=keys['arrowleft'],right=keys['arrowright'];let accel=keys['arrowup']||keys['w'];let brake=keys['arrowdown']||keys['s'];if(accel)player.speed+=90*dt;else player.speed-=22*dt;if(brake)player.speed-=150*dt;let boosting=(keys[' ']||keys['shift'])&&player.boost>0&&player.speed>60;if(boosting){player.speed+=150*dt;player.boost-=28*dt}else player.boost=Math.min(100,player.boost+10*dt);player.speed=Math.max(0,Math.min(240,player.speed));let steer=((left?-1:0)+(right?1:0));player.x+=steer*dt*(player.speed/20)*1.7;player.x=Math.max(-220,Math.min(220,player.x));player.angle+=(steer*18-player.angle)*dt*5;player.distance+=player.speed*dt*.8;if(player.distance>8000){player.distance=0;player.lap++;if(player.lap>3){finish()}else{toast('LAP '+player.lap)}}for(let t of traffic){let z=t.z-player.distance*.9;if(z<-20)t.z+=1800}updateHud()}
+function updateHud(){document.getElementById('speedValue').textContent=String(Math.round(player.speed)).padStart(3,'0');document.getElementById('gear').innerHTML='GEAR <span class="gear-num">'+(player.speed<5?'N':Math.min(6,Math.floor(player.speed/42)+1))+'</span>';document.getElementById('boost').style.width=player.boost+'%';document.getElementById('lapCount').textContent=Math.min(player.lap,3);let ms=performance.now()-player.lapStart;let m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,x=ms%1000;document.getElementById('lapTime').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(Math.floor(x)).padStart(3,'0')}
+function toast(text){let el=document.getElementById('toast');el.textContent=text;el.style.opacity=1;setTimeout(()=>el.style.opacity=0,800)}
+function finish(){paused=true;toast('FINISH — '+document.getElementById('lapTime').textContent);setTimeout(()=>{document.getElementById('start').classList.remove('hidden');document.querySelector('.title').innerHTML='Race <span>Finished</span>';document.getElementById('startBtn').textContent='RACE AGAIN';started=false},1000)}
+function loop(now){let dt=Math.min(.033,(now-prev)/1000);prev=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function countdown(){let c=document.getElementById('countdown');c.classList.remove('hidden');let n=3;c.textContent=n;let id=setInterval(()=>{n--;if(n>0)c.textContent=n;else if(n===0)c.textContent='GO';else{clearInterval(id);c.classList.add('hidden');paused=false}},700)}
+document.getElementById('startBtn').onclick=()=>{document.getElementById('start').classList.add('hidden');started=true;paused=true;player={x:0,speed:0,angle:0,boost:100,lap:1,lapStart:performance.now(),distance:0,checkpoint:0};countdown()};
+</script>
+</body>
+</html>
